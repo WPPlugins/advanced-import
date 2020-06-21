@@ -409,7 +409,7 @@ class Advanced_Import_Admin {
 	 */
 	function upload_zip() {
 		if ( isset( $_FILES[ 'ai-upload-zip-archive' ][ 'name' ] ) && ! empty( $_FILES[ 'ai-upload-zip-archive' ][ 'name' ] ) ) {
-			/*check for security*/
+		    /*check for security*/
 			if ( ! current_user_can( 'upload_files' ) ) {
 				wp_send_json_error(
 					array(
@@ -482,6 +482,7 @@ class Advanced_Import_Admin {
 	 * @return mixed
 	 */
 	function demo_download_and_unzip() {
+
 		/*check for security*/
 		if ( ! current_user_can( 'upload_files' ) ) {
 			wp_send_json_error(
@@ -730,31 +731,35 @@ class Advanced_Import_Admin {
 				foreach ( $demo_lists as $key => $demo_list ){
 
 				    /*Check for required fields*/
-				    if( !isset( $demo_list['title'] ) || !isset( $demo_list['template_url'] ) || !isset( $demo_list['screenshot_url'] ) || !isset( $demo_list['demo_url']) ){
+				    if( !isset( $demo_list['title'] ) || !isset( $demo_list['screenshot_url'] ) || !isset( $demo_list['demo_url']) ){
 				        continue;
                     }
 
-				    $template_url = $demo_list['template_url'];
+				    $template_url = isset( $demo_list['template_url'] )?$demo_list['template_url']:'';
 				    if( is_array( $template_url )){
 					    $data_template = 'data-template_url="'.esc_attr(json_encode($template_url)).'"';
 					    $data_template_type = 'data-template_type="array"';
                     }
+				    elseif ($template_url){
+                        $data_template = 'data-template_url="'.esc_attr($template_url).'"';
+                        if ( is_file( $template_url ) && filesize( $template_url ) > 0 ) {
+                            $data_template_type = 'data-template_type="file"';
+                        }
+                        else{
+                            $data_template_type = 'data-template_type="url"';
+                        }
+                    }
                     else{
-	                    $data_template = 'data-template_url="'.esc_attr($template_url).'"';
-	                    if ( is_file( $template_url ) && filesize( $template_url ) > 0 ) {
-		                    $data_template_type = 'data-template_type="file"';
-	                    }
-	                    else{
-		                    $data_template_type = 'data-template_type="url"';
-	                    }
+                        $data_template = 'data-template_url="'.esc_attr(json_encode($template_url)).'"';
+                        $data_template_type = 'data-template_type="array"';
                     }
                     ?>
                     <div aria-label="<?php echo esc_attr( $demo_list['title'])?>"
-                         class="<?php
-                         echo isset( $demo_list['categories'] )?esc_attr(implode(" ",$demo_list['categories'])):'';?>
-                          ai-item <?php echo isset( $demo_list['type'] )?esc_attr($demo_list['type']):'';?>"
-                        <?php echo $data_template.' '.$data_template_type;?>
-                        <?php echo $this->is_template_available($demo_list)?'':'ai-pro-item'?>
+                         class="ai-item <?php
+                         echo isset( $demo_list['categories'] )?esc_attr(implode(" ",$demo_list['categories'])):'';
+                         echo isset( $demo_list['type'] )?' '.esc_attr($demo_list['type']):'';
+                         echo $this->is_template_available($demo_list)?'':' ai-pro-item'?>"
+                        <?php echo $this->is_template_available($demo_list)?$data_template.' '.$data_template_type:'';?>
                     >
 	                    <?php
 	                    wp_nonce_field( 'advanced-import' );
@@ -874,6 +879,15 @@ class Advanced_Import_Admin {
 	 * return void || boolean
 	 */
 	public function plugin_screen() {
+
+        /*check for security*/
+        if ( ! current_user_can( 'upload_files' ) ) {
+            wp_send_json_error(
+                array(
+                    'message' => esc_html__( 'Sorry, you are not allowed to install demo on this site.','advanced-import' )
+                )
+            );
+        }
 
 		check_admin_referer( 'advanced-import' );
 
@@ -1023,6 +1037,15 @@ class Advanced_Import_Admin {
 	 * Page setup
 	 */
 	public function content_screen() {
+
+        /*check for security*/
+        if ( ! current_user_can( 'upload_files' ) ) {
+            wp_send_json_error(
+                array(
+                    'message' => esc_html__( 'Sorry, you are not allowed to install demo on this site.','advanced-import' )
+                )
+            );
+        }
 		check_admin_referer( 'advanced-import' );
 
 		$this->current_template_url = is_array( $_POST['template_url'] )? (array) $_POST['template_url'] : sanitize_text_field( $_POST['template_url'] );
@@ -1083,13 +1106,25 @@ class Advanced_Import_Admin {
 	* return JSON
 	*/
 	public function import_content() {
+
+        /*check for security*/
+        if ( ! current_user_can( 'upload_files' ) ) {
+            wp_send_json_error(
+                array(
+                    'message' => esc_html__( 'Sorry, you are not allowed to install demo on this site.','advanced-import' )
+                )
+            );
+        }
+
 		$this->current_template_url = is_array( $_POST['template_url'] )? (array) $_POST['template_url'] : sanitize_text_field( $_POST['template_url'] );
 		$this->current_template_type = sanitize_text_field ( $_POST['template_type'] );
 
 		$content_slug = isset( $_POST['content'] )? sanitize_title( $_POST['content'] ): '';
 
 		$content = $this->advanced_import_setup_content_steps();
-		if ( ! check_ajax_referer( 'advanced_import_nonce', 'wpnonce' ) || empty( $content_slug ) || !isset( $content[ $content_slug ] ) ) {
+
+        /*check for security again*/
+        if ( ! check_ajax_referer( 'advanced_import_nonce', 'wpnonce' ) || empty( $content_slug ) || !isset( $content[ $content_slug ] ) ) {
 			wp_send_json_error(
 				array(
 					'error' => 1,
@@ -2140,6 +2175,16 @@ class Advanced_Import_Admin {
 	 * Show Completed Message
 	 * */
 	public function complete_screen() {
+
+        /*check for security*/
+        if ( ! current_user_can( 'upload_files' ) ) {
+            wp_send_json_error(
+                array(
+                    'message' => esc_html__( 'Sorry, you are not allowed to install demo on this site.','advanced-import' )
+                )
+            );
+        }
+
 		require_once( ABSPATH . 'wp-admin/includes/file.php' );
 		WP_Filesystem();
 		global $wp_filesystem;
@@ -2165,9 +2210,18 @@ class Advanced_Import_Admin {
 		exit;
 	}
 
-	/*test*/
 
+    /* callback function for wp_ajax_install_plugin
+ * Install plugin
+ * */
 	function install_plugin() {
+
+        /*check for security*/
+        if ( ! current_user_can( 'install_plugins' ) ) {
+            $status['errorMessage'] = __( 'Sorry, you are not allowed to install plugins on this site.', 'advanced-import' );
+            wp_send_json_error( $status );
+        }
+
 		if ( empty( $_POST['plugin'] ) || empty( $_POST['slug'] ) ) {
 			wp_send_json_error(
 				array(
@@ -2190,11 +2244,6 @@ class Advanced_Import_Admin {
 			'install' => 'plugin',
 			'slug'    => sanitize_key( wp_unslash( $_POST['slug'] ) ),
 		);
-
-		if ( ! current_user_can( 'install_plugins' ) ) {
-			$status['errorMessage'] = __( 'Sorry, you are not allowed to install plugins on this site.', 'advanced-import' );
-			wp_send_json_error( $status );
-		}
 
 		include_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
 		include_once ABSPATH . 'wp-admin/includes/plugin-install.php';
