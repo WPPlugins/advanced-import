@@ -8,7 +8,7 @@ function advanced_import_allowed_html( $input ) {
 function advanced_import_current_url() {
 	global $pagenow;
 	$current_url = $pagenow == 'tools.php' ? admin_url( 'tools.php?page=advanced-import-tool' ) : admin_url( 'themes.php?page=advanced-import' );
-	return apply_filters('advanced_import_current_url', $current_url, $pagenow );
+	return apply_filters( 'advanced_import_current_url', $current_url, $pagenow );
 }
 
 function advanced_import_get_current_theme_author() {
@@ -32,4 +32,16 @@ function advanced_import_update_option( $option, $value = '' ) {
 	$option = apply_filters( 'advanced_import_update_option_' . $option, $option, $value );
 	$value  = apply_filters( 'advanced_import_update_value_' . $option, $value, $option );
 	update_option( $option, $value );
+}
+
+
+function advanced_import_add_installed_time() {
+	$helper_options = json_decode( get_option( 'advanced_import_settings_options' ), true );
+	if ( ! isset( $helper_options['installed_time'] ) || ! $helper_options['installed_time'] ) {
+		$helper_options['installed_time'] = time();
+		update_option(
+			'advanced_import_settings_options',
+			wp_json_encode( $helper_options )
+		);
+	}
 }

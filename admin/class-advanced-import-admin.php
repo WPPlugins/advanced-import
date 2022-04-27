@@ -336,6 +336,7 @@ class Advanced_Import_Admin {
 						'text'              => __( "You won't be able to revert this!", 'advanced-import' ),
 						'confirmButtonText' => esc_html__( 'Yes, Reset', 'advanced-import' ),
 						'cancelButtonText'  => esc_html__( 'Cancel', 'advanced-import' ),
+						'resetting'         => esc_html__( 'Resetting! Starting WordPress in Default Mode.', 'advanced-import' ),
 					),
 					'resetSuccess'  => array(
 						'title'             => esc_html__( 'Reset Successful', 'advanced-import' ),
@@ -933,10 +934,8 @@ class Advanced_Import_Admin {
 
 		check_admin_referer( 'advanced-import' );
 
-		/*for safety.*/
-		delete_transient( 'content.json' );
-		delete_transient( 'widgets.json' );
-		delete_transient( 'options.json' );
+		/*for safety: delete_transient();*/
+		$this->reset_transient();
 
 		do_action( 'advanced_import_before_plugin_screen' );
 		?>
@@ -1719,7 +1718,7 @@ class Advanced_Import_Admin {
 						}
 					}
 
-					array_walk_recursive( $post_data['meta'], array( advanced_import_elementor(), 'elementor_id_import' ) );
+					//                  array_walk_recursive( $post_data['meta'], array( advanced_import_elementor(), 'elementor_id_import' ) );
 
 					/*todo gutenberg and page builders*/
 
@@ -1834,6 +1833,8 @@ class Advanced_Import_Admin {
 								if ( $inserted_id ) {
 									$meta_val = $inserted_id;
 								}
+							} elseif ( '_elementor_data' == $meta_key ) {
+								advanced_import_elementor()->elementor_data_posts( $post_id, $meta_val );
 							}
 							/*update meta*/
 							update_post_meta( $post_id, $meta_key, $meta_val );
@@ -1866,16 +1867,25 @@ class Advanced_Import_Admin {
 
 									/*add the term meta.*/
 									if ( $term_id && ! empty( $term['meta'] ) && is_array( $term['meta'] ) ) {
+
+										$replace_post_ids = apply_filters(
+											'advanced_import_replace_post_ids',
+											array(
+												'image_id',
+												'thumbnail_id',
+												'author_picture',
+											)
+										);
 										foreach ( $term['meta'] as $meta_key => $meta_val ) {
 											// we have to replace certain meta_key/meta_val
 											// e.g. thumbnail id from woocommerce product categories.
-											switch ( $meta_key ) {
-												case 'thumbnail_id':
-													if ( $new_meta_val = $this->imported_post_id( $meta_val ) ) {
-														/*use this new id.*/
-														$meta_val = $new_meta_val;
-													}
-													break;
+
+											if ( in_array( $meta_key, $replace_post_ids ) ) {
+
+												if ( $new_meta_val = $this->imported_post_id( $meta_val ) ) {
+													/*use this new id.*/
+													$meta_val = $new_meta_val;
+												}
 											}
 											update_term_meta( $term_id, $meta_key, $meta_val );
 										}
@@ -2323,6 +2333,9 @@ class Advanced_Import_Admin {
 		/*final wrap up of delayed posts.*/
 		$this->process_delayed_posts( true );
 
+		/*Elementor posts*/
+		advanced_import_elementor()->process_elementor_posts();
+
 		/*it includes options and menu data*/
 		$theme_options = $this->get_theme_options_json();
 
@@ -2398,6 +2411,17 @@ class Advanced_Import_Admin {
 		$this->logs[] = esc_html__( 'ERROR!!!! ', 'advanced-import' ) . $message;
 	}
 
+	public function reset_transient() {
+		delete_transient( 'content.json' );
+		delete_transient( 'widgets.json' );
+		delete_transient( 'options.json' );
+		delete_transient( 'delayed_posts' );
+		delete_transient( 'imported_term_ids' );
+		delete_transient( 'imported_post_ids' );
+		delete_transient( 'post_orphans' );
+		delete_transient( 'adi_elementor_data_posts' );
+	}
+
 	/*
 		Callback function to completed
 	 * Show Completed Message
@@ -2419,10 +2443,9 @@ class Advanced_Import_Admin {
 		$wp_filesystem->rmdir( ADVANCED_IMPORT_TEMP, true );
 
 		set_theme_mod( 'advanced_import_setup_complete', time() );
+
 		/*delete_transient();*/
-		delete_transient( 'content.json' );
-		delete_transient( 'widgets.json' );
-		delete_transient( 'options.json' );
+		$this->reset_transient();
 
 		$message  = '<div class="ai-notification-title">';
 		$message .= '<p>' . esc_html__( 'Your Website is Ready!', 'advanced-import' ) . '</p>';
@@ -2605,7 +2628,7 @@ class Advanced_Import_Admin {
 				'content' =>
 					'<h2>' . __( '<strong>WordPress Reset</strong>', 'advanced-import' ) . '</h2>' .
 					'<p>' . __( 'If no important data on your site. You can reset the WordPress back to default again!', 'advanced-import' ) . '</p>' .
-					'<p class="submit"><a href="' . esc_url( $reset_url ) . '" class="button button-primary ai-wp-reset">' . __( 'Run the Reset Wizard', 'advanced-import' ) . '</a></p>',
+					'<p class="submit">' . wp_nonce_field( 'advanced-import-reset', 'advanced-import-reset', true, false ) . '<a href="' . esc_url( $reset_url ) . '" class="button button-primary ai-wp-reset">' . __( 'Run the Reset Wizard', 'advanced-import' ) . '</a></p>',
 			)
 		);
 
@@ -2614,6 +2637,23 @@ class Advanced_Import_Admin {
 			'<p><a href="' . 'https://wordpress.org/plugins/advanced-export/' . '" target="_blank">' . __( 'Advanced Export', 'advanced-import' ) . '</a></p>' .
 			'<p><a href="' . 'https://wordpress.org/plugins/advanced-import/' . '" target="_blank">' . __( 'Advanced Import', 'advanced-import' ) . '</a></p>'
 		);
+
+		global $advanced_import_tracking;
+		ob_start();
+		$advanced_import_tracking->admin_notice( true );
+		$has_admin_notice = ob_get_contents();
+		ob_end_clean();
+		if ( $has_admin_notice ) {
+			$has_admin_notice = '<h2>' . __( '<strong>Allow Track</strong>', 'advanced-import' ) . '</h2>' . $has_admin_notice;
+			$screen->add_help_tab(
+				array(
+					'id'      => 'ai_help_tab_track',
+					'title'   => __( 'Allow Track', 'advanced-import' ),
+					'content' => $has_admin_notice,
+				)
+			);
+		}
+
 	}
 }
 
