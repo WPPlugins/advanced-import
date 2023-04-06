@@ -1198,8 +1198,8 @@ class Advanced_Import_Admin {
 		}
 
 		/*Move to Trash default page and post*/
-		$sample_page      = get_page_by_title( 'Sample Page', OBJECT, 'page' );
-		$hello_world_post = get_page_by_title( 'Hello world!', OBJECT, 'post' );
+		$sample_page      = advanced_import_get_post_by_title( 'Sample Page', 'page' );
+		$hello_world_post = advanced_import_get_post_by_title( 'Hello world!', 'post' );
 		if ( is_object( $sample_page ) ) {
 			wp_trash_post( $sample_page->ID );
 		}
@@ -1224,7 +1224,7 @@ class Advanced_Import_Admin {
 		$json         = false;
 		$this_content = $content[ $content_slug ];
 
-		if ( isset( $_POST['proceed'] ) ) {
+		if ( isset( $_POST['proceed'] ) || apply_filters( 'advanced_import_force_proceed', false ) ) {
 
 			/*install the content*/
 			$this->log( esc_html__( 'Starting import for ', 'advanced-import' ) . $content_slug );
@@ -1242,7 +1242,8 @@ class Advanced_Import_Admin {
 				 * import_content_widgets_data
 				 * import_menu_and_options
 				 * */
-				if ( $result = call_user_func( $this_content['install_callback'] ) ) {
+				if ( call_user_func( $this_content['install_callback'] ) ) {
+                     $result = call_user_func( $this_content['install_callback'] );
 
 					$this->log( esc_html__( 'Finish writing ', 'advanced-import' ) . count( $this->delay_posts, COUNT_RECURSIVE ) . esc_html__( ' delayed posts to transient ', 'advanced-import' ) );
 					set_transient( 'delayed_posts', $this->delay_posts, 60 * 60 * 24 );
@@ -1322,7 +1323,7 @@ class Advanced_Import_Admin {
 		}
 
 		/*Import 10 posts at a time*/
-		$limit = 10 + ( isset( $_REQUEST['retry_count'] ) ? absint($_REQUEST['retry_count']) : 0 );
+		$limit = 10 + ( isset( $_REQUEST['retry_count'] ) ? absint( $_REQUEST['retry_count'] ) : 0 );
 
 		$limit = apply_filters( 'advanced_import_limit_at_time', $limit );
 		$x     = 0;
@@ -2280,9 +2281,20 @@ class Advanced_Import_Admin {
 
 	}
 
-	/*check if string is json*/
+    /**
+     * Check if string is json.
+     *
+     * @since 1.0.0
+     * @access public
+     * 
+     * @param string $string ceck if valid JSON.
+     * @return boolean
+     */
 	function isJson( $string ) {
-		$test_json = @json_decode( $string, true );
+        $test_json = $string;
+        if ( is_string($string) ) {
+            $test_json = json_decode( $string, true );
+        }		
 		if ( is_array( $test_json ) ) {
 			return true;
 		}
@@ -2422,7 +2434,7 @@ class Advanced_Import_Admin {
 		$message .= '<p>' . sprintf( esc_html__( 'Congratulations! All Data is imported successfully. From %1$s WordPress dashboard%2$s you can make changes and modify any of the default content to suit your needs.', 'advanced-import' ), '<a href="' . esc_url( admin_url() ) . '">', '</a>' ) . '</p>';
 		$message .= '</div>';
 
-		apply_filters( 'advanced_import_complete_message', $message );
+		$message = apply_filters( 'advanced_import_complete_message', $message );
 
 		do_action( 'advanced_import_before_complete_screen' );
 		echo advanced_import_allowed_html( $message );
