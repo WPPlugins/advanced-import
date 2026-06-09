@@ -221,6 +221,11 @@ class Advanced_Import {
 		require_once ADVANCED_IMPORT_PATH . 'admin/class-elementor-import.php';
 
 		/**
+		 * Template import
+		 */
+		require_once ADVANCED_IMPORT_PATH . 'admin/class-advanced-import-template.php';
+
+		/**
 		 * The class responsible for WordPress rset
 		 */
 		require_once ADVANCED_IMPORT_PATH . 'admin/class-reset.php';
@@ -230,9 +235,9 @@ class Advanced_Import {
 
 		require_once ADVANCED_IMPORT_PATH . 'includes/theme-template-library/cosmoswp.php'; /*cosmoswp*/
 		require_once ADVANCED_IMPORT_PATH . 'includes/theme-template-library/acmethemes.php'; /*acmethemes*/
+		require_once ADVANCED_IMPORT_PATH . 'includes/theme-template-library/patternswp.php'; /*patternswp*/
 
 		$this->loader = new Advanced_Import_Loader();
-
 	}
 
 	/**
@@ -249,7 +254,6 @@ class Advanced_Import {
 		$this->plugin_i18n = new Advanced_Import_i18n();
 
 		$this->loader->add_action( 'plugins_loaded', $this->plugin_i18n, 'load_plugin_textdomain' );
-
 	}
 
 	/**
@@ -271,11 +275,14 @@ class Advanced_Import {
 
 		/*add menu*/
 		$this->loader->add_action( 'admin_menu', $this->admin, 'import_menu' );
+		$this->loader->add_filter( 'plugin_action_links_advanced-import/advanced-import.php', $this->admin, 'add_plugin_links', 10, 4 );
 		$this->loader->add_action( 'current_screen', $this->admin, 'help_tabs' );
 
 		/*ajax process*/
 		$this->loader->add_action( 'wp_ajax_advanced_import_ajax_setup', $this->admin, 'upload_zip' );
 		$this->loader->add_action( 'wp_ajax_demo_download_and_unzip', $this->admin, 'demo_download_and_unzip' );
+		$this->loader->add_action( 'wp_ajax_theme_screen', $this->admin, 'theme_screen' );
+		$this->loader->add_action( 'wp_ajax_install_theme', $this->admin, 'install_theme' );
 		$this->loader->add_action( 'wp_ajax_plugin_screen', $this->admin, 'plugin_screen' );
 		$this->loader->add_action( 'wp_ajax_install_plugin', $this->admin, 'install_plugin' );
 		$this->loader->add_action( 'wp_ajax_content_screen', $this->admin, 'content_screen' );
@@ -287,7 +294,6 @@ class Advanced_Import {
 		$this->loader->add_action( 'admin_init', advanced_import_reset_wordpress(), 'reset_wizard_actions', -1 );
 		$this->loader->add_action( 'admin_notices', advanced_import_reset_wordpress(), 'reset_wizard_notice', -1 );
 		$this->loader->add_action( 'wp_ajax_advanced_import_before_reset', advanced_import_reset_wordpress(), 'before_reset' );
-
 	}
 
 	/**
